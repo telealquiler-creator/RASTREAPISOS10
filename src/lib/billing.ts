@@ -25,10 +25,10 @@ function parseInvoicePaymentDateMs(invoice: BillingInvoice): number | null {
 }
 
 /**
- * Returns remaining days of Premium service for an active Premium user,
+ * Returns remaining milliseconds of Premium access for an active Premium user,
  * or null when the user is not on an active Premium plan.
  */
-export function getPremiumDaysRemaining(
+export function getPremiumRemainingMs(
   plan: UserPlan,
   invoices: BillingInvoice[],
   now = new Date()
@@ -50,24 +50,53 @@ export function getPremiumDaysRemaining(
     const match = /\b(1|7|15|30|60)\s*d[ií]as?\b/i.exec(latest.invoice.concept || '');
     const cycleDays = match ? Number(match[1]) : PREMIUM_CYCLE_DAYS;
     const expiresMs = latest.paidMs + cycleDays * MS_PER_DAY;
-    const diffDays = Math.ceil((expiresMs - nowMs) / MS_PER_DAY);
-    if (diffDays > 0) {
-      return Math.min(cycleDays, diffDays);
+    const diffMs = expiresMs - nowMs;
+    if (diffMs > 0) {
+      return Math.min(cycleDays * MS_PER_DAY, diffMs);
     }
   }
 
   // Fallback for active Premium accounts whose sample/historical paid invoice is from a previous month:
-  // show remaining days in the current monthly billing cycle (until the 1st of next month).
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  // show remaining time in the current monthly cycle (until the 1st of next month).
   const nextCycleStart = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
-  return Math.max(1, Math.ceil((nextCycleStart - startOfToday) / MS_PER_DAY));
+  return Math.max(1000, nextCycleStart - nowMs);
+}
+
+/**
+ * Returns remaining days of Premium service for an active Premium user,
+ * or null when the user is not on an active Premium plan.
+ */
+export function getPremiumDaysRemaining(
+  plan: UserPlan,
+  invoices: BillingInvoice[],
+  now = new Date()
+): number | null {
+  const remainingMs = getPremiumRemainingMs(plan, invoices, now);
+  if (remainingMs === null) return null;
+  return Math.max(1, Math.ceil(remainingMs / MS_PER_DAY));
 }
 
 export function formatPremiumDaysLabel(daysRemaining: number): string {
   const safeDays = Math.max(0, Math.floor(daysRemaining));
   return safeDays === 1
-    ? '¡TE QUEDA 1 DÍA DE SERVICIO PREMIUM!'
-    : `¡TE QUEDAN ${safeDays} DÍAS DE SERVICIO PREMIUM!`;
+    ? '¡Te queda 1 día de disfrute!'
+    : `¡Te quedan ${safeDays} días de disfrute!`;
+}
+
+export function formatPremiumRemainingLabel(remainingMs: number): string {
+  const safeMs = Math.max(0, remainingMs);
+  if (safeMs <= MS_PER_DAY) {
+    const totalSeconds = Math.floor(safeMs / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const hh = String(hours).padStart(2, '0');
+    const mm = String(minutes).padStart(2, '0');
+    const ss = String(seconds).padStart(2, '0');
+    return `¡Te quedan ${hh}:${mm}:${ss} de disfrute!`;
+  }
+  const days = Math.ceil(safeMs / MS_PER_DAY);
+  return formatPremiumDaysLabel(days);
 }
 
 export function formatDueDateSpanish(daysFromNow = 15, baseDate = new Date()): string {

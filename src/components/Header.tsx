@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LogOut, ShoppingCart } from 'lucide-react';
 import { AppView } from '../types';
-import { formatPremiumDaysLabel } from '../lib/billing';
+import { formatPremiumDaysLabel, formatPremiumRemainingLabel } from '../lib/billing';
 
 interface HeaderProps {
   isAuthenticated: boolean;
@@ -28,6 +28,7 @@ interface HeaderProps {
   userEmail: string | null;
   lastNewItemsAt?: string | null;
   premiumDaysRemaining?: number | null;
+  premiumRemainingMs?: number | null;
   canToggleClientPreview?: boolean;
   isClientPreview?: boolean;
   onToggleClientPreview?: () => void;
@@ -77,6 +78,7 @@ export function Header({
   onOpenCart,
   lastNewItemsAt,
   premiumDaysRemaining = null,
+  premiumRemainingMs = null,
   canToggleClientPreview = false,
   isClientPreview = false,
   onToggleClientPreview,
@@ -86,7 +88,34 @@ export function Header({
   userInfo,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tickNow, setTickNow] = useState(() => Date.now());
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const baseMountRef = useRef<{ ms: number | null; at: number }>({
+    ms: premiumRemainingMs,
+    at: Date.now(),
+  });
+
+  useEffect(() => {
+    baseMountRef.current = { ms: premiumRemainingMs, at: Date.now() };
+    setTickNow(Date.now());
+  }, [premiumRemainingMs]);
+
+  useEffect(() => {
+    if (typeof premiumRemainingMs !== 'number' || premiumRemainingMs > 24 * 60 * 60 * 1000) {
+      return;
+    }
+    const timer = window.setInterval(() => setTickNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [premiumRemainingMs]);
+
+  const livePremiumLabel =
+    typeof premiumRemainingMs === 'number'
+      ? formatPremiumRemainingLabel(
+          Math.max(0, (baseMountRef.current.ms ?? premiumRemainingMs) - (tickNow - baseMountRef.current.at))
+        )
+      : typeof premiumDaysRemaining === 'number'
+      ? formatPremiumDaysLabel(premiumDaysRemaining)
+      : null;
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
@@ -248,9 +277,9 @@ export function Header({
                 {new Date(lastNewItemsAt).toLocaleDateString('es-ES')}
               </p>
             )}
-            {typeof premiumDaysRemaining === 'number' && (
-              <p className="shrink-0 whitespace-nowrap text-xs font-extrabold tracking-tight text-[#e87a1a] uppercase tabular-nums">
-                {formatPremiumDaysLabel(premiumDaysRemaining)}
+            {livePremiumLabel && (
+              <p className="shrink-0 whitespace-nowrap text-xs font-extrabold tracking-tight text-[#e87a1a] tabular-nums">
+                {livePremiumLabel}
               </p>
             )}
           </div>
@@ -475,6 +504,15 @@ export function Header({
           </p>
         </div>
       </div>
+
+      {/* Show orange enjoyment countdown on narrow/preview widths too */}
+      {livePremiumLabel && (
+        <div className="border-b border-[#fed7aa] bg-[#fff7ed] px-3 py-1 text-center md:hidden">
+          <p className="text-xs font-extrabold tracking-tight text-[#e87a1a] tabular-nums">
+            {livePremiumLabel}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

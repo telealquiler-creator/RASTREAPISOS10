@@ -43,6 +43,7 @@ import {
   PaymentMethod,
   createPendingInvoice,
   getPremiumDaysRemaining,
+  getPremiumRemainingMs,
   markInvoicePaid,
 } from './lib/billing';
 import {
@@ -3360,10 +3361,18 @@ export default function App() {
         visitsCount={upcomingVisitsCount}
         onOpenCart={() => setCartDrawerOpen(true)}
         userEmail={user?.email ?? null}
-        lastNewItemsAt={syncConfig.lastNewItemsAt}
+        lastNewItemsAt={effectiveIsAdmin ? syncConfig.lastNewItemsAt : null}
         premiumDaysRemaining={
           accountData && !isFreemiumRestricted
             ? getPremiumDaysRemaining(
+                accountData.profile.plan,
+                accountData.invoices
+              )
+            : null
+        }
+        premiumRemainingMs={
+          accountData && !isFreemiumRestricted
+            ? getPremiumRemainingMs(
                 accountData.profile.plan,
                 accountData.invoices
               )
@@ -3601,14 +3610,14 @@ export default function App() {
 
             {/* Listings column */}
             <section className="min-w-0 flex-1 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-1.5 md:flex-nowrap md:gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 min-[520px]:flex-nowrap sm:gap-2 md:gap-2.5">
                 {/* Left: Filters toggle */}
                 <div className="shrink-0">
                   <button
                     type="button"
                     onClick={() => setMobileFiltersOpen((prev) => !prev)}
                     aria-expanded={mobileFiltersOpen}
-                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#cfd6df] bg-white px-2 py-1 text-[#0f2342] transition-colors hover:bg-slate-50 sm:gap-2 sm:px-3 lg:hidden"
+                    className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#cfd6df] bg-white px-2 py-1 text-[#0f2342] transition-colors hover:bg-slate-50 sm:gap-2 sm:px-2.5 lg:hidden"
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[#ff4d36]" />
                     <span className="flex flex-col items-center text-center text-[10.5px] font-bold leading-tight whitespace-nowrap sm:text-[11px]">
@@ -3631,8 +3640,8 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Total listings count: centered between button & sort on mobile, beside button on desktop */}
-                <div className="flex min-w-0 flex-1 flex-col items-center justify-center text-center text-[11.5px] font-bold leading-tight text-[#0f2342] tabular-nums whitespace-nowrap sm:text-[13px] md:flex-none md:shrink-0 md:px-1">
+                {/* Total listings count: right next to filters button */}
+                <div className="flex min-w-0 flex-1 flex-col items-center justify-center text-center text-[11px] font-bold leading-tight text-[#0f2342] tabular-nums whitespace-nowrap min-[520px]:flex-none min-[520px]:shrink-0 min-[520px]:px-1 sm:text-[12px] md:text-[13px]">
                   <span>
                     {catalogListings.length}{' '}
                     {catalogListings.length === 1 ? 'anuncio' : 'anuncios'}
@@ -3640,20 +3649,20 @@ export default function App() {
                   <span>en total</span>
                 </div>
 
-                {/* Center: Price color explanation */}
-                <div className="order-3 mt-3 flex w-full flex-col items-center justify-center gap-1 text-center leading-tight md:order-none md:mt-0 md:w-auto md:flex-1 md:gap-0.5">
-                  <p className="text-[11px] font-bold text-[#0f2342]">
+                {/* Center: Price color explanation (same row from 520px+) */}
+                <div className="order-3 mt-2 flex w-full flex-col items-center justify-center gap-0.5 text-center leading-tight min-[520px]:order-none min-[520px]:mt-0 min-[520px]:w-auto min-[520px]:min-w-0 min-[520px]:flex-1">
+                  <p className="text-[10px] font-bold text-[#0f2342] sm:text-[10.5px] md:text-[11px]">
                     Los precios están coloreados para ayudarte a elegir mejor
                   </p>
-                  <p className="text-[10px] font-semibold">
+                  <p className="text-[9px] font-semibold sm:text-[9.5px] md:text-[10px]">
                     <span className="text-[#16a34a]">Verde: Baratos</span>{' '}
                     <span className="text-[#1d4ed8]">Azul: En la media</span>{' '}
                     <span className="text-[#ea580c]">
                       Naranja: Por encima de la media
                     </span>
                   </p>
-                  {syncConfig.lastNewItemsAt && (
-                    <p className="text-[11px] font-medium text-[#0b7a4b] tabular-nums md:hidden">
+                  {effectiveIsAdmin && syncConfig.lastNewItemsAt && (
+                    <p className="text-[9.5px] font-medium text-[#0b7a4b] tabular-nums sm:text-[10.5px] md:hidden">
                       ÚLTIMA ACTUALIZACIÓN:{' '}
                       {new Date(syncConfig.lastNewItemsAt).toLocaleDateString(
                         'es-ES'
@@ -3662,11 +3671,11 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Sort select (stays on row 1 on mobile beside count) */}
-                <div className="flex shrink-0 items-center justify-end gap-2 md:order-5">
+                {/* Sort select (stays on the same row on the right) */}
+                <div className="flex shrink-0 items-center justify-end gap-1.5 min-[520px]:order-5 md:gap-2">
                   <label
                     htmlFor="sort-select"
-                    className="hidden text-xs font-semibold text-[#5c6f84] sm:inline"
+                    className="hidden text-xs font-semibold text-[#5c6f84] md:inline"
                   >
                     Ordenar:
                   </label>
@@ -3674,83 +3683,78 @@ export default function App() {
                     id="sort-select"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as SortOption)}
-                    className="h-10 w-[124px] shrink-0 rounded-lg border border-[#cfd6df] bg-white px-2 text-[12px] font-medium text-[#0f2342] focus:border-[#0f2342] focus:outline-none sm:w-[136px] md:h-9 md:w-auto md:px-2.5 md:text-[13px]"
+                    aria-label="Ordenar anuncios"
+                    className="h-10 w-[112px] shrink-0 rounded-lg border border-[#cfd6df] bg-white px-2 text-[11px] font-medium text-[#0f2342] focus:border-[#0f2342] focus:outline-none sm:w-[126px] sm:text-[11.5px] md:h-9 md:w-auto md:px-2.5 md:text-[13px]"
                   >
                     <option value="recent">Más recientes</option>
                     <option value="price-asc">Precio: menor a mayor</option>
                     <option value="price-desc">Precio: mayor a menor</option>
                   </select>
                 </div>
-
-                {/* Admin controls: own centered row on mobile so row 1 stays strictly 3 items, inline before sort on desktop */}
-                {showAdminCsvControls && (
-                  <div className="order-4 flex w-full shrink-0 items-center justify-center gap-2 md:order-4 md:w-auto md:justify-end">
-                    {syncConfig.mode === 'url' && syncConfig.sourceUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void performSync(syncConfig.sourceUrl, {
-                            silent: false,
-                          })
-                        }
-                        disabled={isSyncing}
-                        title="Actualizar anuncios desde la URL de origen"
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#cfd6df] bg-white px-3 text-xs font-bold text-[#0f2342] transition-colors hover:bg-slate-50 disabled:opacity-60 md:h-10"
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 text-[#ff4d36] ${
-                            isSyncing ? 'animate-spin' : ''
-                          }`}
-                        />
-                        <span>
-                          {isSyncing ? 'Actualizando...' : 'Actualizar'}
-                        </span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!ensureSignedIn()) return;
-                        setCurrentView('perfil');
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#cfd6df] bg-white px-3 text-xs font-bold text-[#0f2342] transition-colors hover:border-[#ff4d36] hover:text-[#ff4d36] md:h-10"
-                    >
-                      <Link2 className="h-3.5 w-3.5 text-[#ff4d36]" />
-                      <span>Origen CSV</span>
-                    </button>
-                  </div>
-                )}
               </div>
 
+              {/* Admin controls on their own clean centered row so the main 4-item toolbar never wraps */}
+              {showAdminCsvControls && (
+                <div className="flex w-full shrink-0 items-center justify-center gap-2">
+                  {syncConfig.mode === 'url' && syncConfig.sourceUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void performSync(syncConfig.sourceUrl, {
+                          silent: false,
+                        })
+                      }
+                      disabled={isSyncing}
+                      title="Actualizar anuncios desde la URL de origen"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#cfd6df] bg-white px-3 text-xs font-bold text-[#0f2342] transition-colors hover:bg-slate-50 disabled:opacity-60 md:h-10"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 text-[#ff4d36] ${
+                          isSyncing ? 'animate-spin' : ''
+                        }`}
+                      />
+                      <span>
+                        {isSyncing ? 'Actualizando...' : 'Actualizar'}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!ensureSignedIn()) return;
+                      setCurrentView('perfil');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#cfd6df] bg-white px-3 text-xs font-bold text-[#0f2342] transition-colors hover:border-[#ff4d36] hover:text-[#ff4d36] md:h-10"
+                  >
+                    <Link2 className="h-3.5 w-3.5 text-[#ff4d36]" />
+                    <span>Origen CSV</span>
+                  </button>
+                </div>
+              )}
+
               <div className="pt-2 text-center leading-snug md:pt-0.5">
-                <p className="text-[13px] font-bold text-[#5c6f84] tabular-nums">
-                  {visibleListings.length}{' '}
-                  {visibleListings.length === 1 ? 'resultado' : 'resultados'}
-                  {priceStats.roomsCount > 0 &&
-                    priceStats.rentalsCount === 0 &&
-                    priceStats.roomAveragePrice !== null && (
-                      <span className="font-semibold">
-                        {' '}
-                        · Precio medio de habitaciones:{' '}
-                        <strong className="font-bold text-[#0f2342]">
-                          {Math.round(priceStats.roomAveragePrice)} €
-                        </strong>
-                      </span>
-                    )}
-                  {priceStats.rentalsCount > 0 &&
-                    priceStats.roomsCount === 0 &&
-                    priceStats.rentalAveragePrice !== null && (
-                      <span className="font-semibold">
-                        {' '}
-                        · Precio medio:{' '}
-                        <strong className="font-bold text-[#0f2342]">
-                          {Math.round(priceStats.rentalAveragePrice)} €
-                        </strong>
-                      </span>
-                    )}
-                </p>
+                {priceStats.roomsCount > 0 &&
+                  priceStats.rentalsCount === 0 &&
+                  priceStats.roomAveragePrice !== null && (
+                    <p className="text-[12px] font-semibold text-[#5c6f84] tabular-nums">
+                      Precio medio de habitaciones:{' '}
+                      <strong className="font-bold text-[#0f2342]">
+                        {Math.round(priceStats.roomAveragePrice)} €
+                      </strong>
+                    </p>
+                  )}
+                {priceStats.rentalsCount > 0 &&
+                  priceStats.roomsCount === 0 &&
+                  priceStats.rentalAveragePrice !== null && (
+                    <p className="text-[12px] font-semibold text-[#5c6f84] tabular-nums">
+                      Precio medio:{' '}
+                      <strong className="font-bold text-[#0f2342]">
+                        {Math.round(priceStats.rentalAveragePrice)} €
+                      </strong>
+                    </p>
+                  )}
                 {priceStats.roomsCount > 0 && priceStats.rentalsCount > 0 && (
                   <div className="mt-0.5 space-y-0.5 text-[12px] text-[#5c6f84] tabular-nums">
                     <p>

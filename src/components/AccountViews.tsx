@@ -790,6 +790,7 @@ export function AccountViews({
                     'distribuidor:premium',
                     'house-hunter:premium',
                     'afiliado:premium',
+                    'verificador:premium',
                   ]);
                   const hasCustomCombo = !presetKeys.has(accountStateKey);
                   return (
@@ -808,7 +809,8 @@ export function AccountViews({
                         setProfileDraft(nextProfile);
                         onUpdateProfile(nextProfile, {
                           previewMode:
-                            nextRole === 'central' && nextPlan === 'premium'
+                            (nextRole === 'central' || nextRole === 'verificador') &&
+                            nextPlan === 'premium'
                               ? 'admin'
                               : 'client',
                         });
@@ -822,6 +824,7 @@ export function AccountViews({
                       <option value="distribuidor:premium">Distribuidor</option>
                       <option value="house-hunter:premium">House Hunter</option>
                       <option value="afiliado:premium">Afiliado</option>
+                      <option value="verificador:premium">Verificador</option>
                       <option value="cliente:freemium">
                         Cliente · Freemium Gratis
                       </option>
