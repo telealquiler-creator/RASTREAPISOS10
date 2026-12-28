@@ -809,10 +809,7 @@ export function AccountViews({
                         setProfileDraft(nextProfile);
                         onUpdateProfile(nextProfile, {
                           previewMode:
-                            (nextRole === 'central' || nextRole === 'verificador') &&
-                            nextPlan === 'premium'
-                              ? 'admin'
-                              : 'client',
+                            nextRole === 'cliente' ? 'client' : 'admin',
                         });
                         onNotify(
                           `Estado de la cuenta cambiado a ${USER_ROLE_LABELS[nextRole]} · ${USER_PLAN_LABELS[nextPlan]}.`
